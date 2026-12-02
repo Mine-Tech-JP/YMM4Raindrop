@@ -17,14 +17,20 @@ using Transition = YMM4GlassWipe.OutsideDropletPhysicsTransition;
 namespace YMM4GlassWipe.Verification;
 
 #if PHYSICS_RENDERING_STANDALONE
-// 親のビルド済みDLLに対して、この検証だけを独立実行するための入口。
+// 引数で指定した製品DLLに対して、この検証だけを独立実行するための入口。
 internal static class OutsideDropletPhysicsRenderingVerificationEntryPoint
 {
     private static int Main(string[] args)
     {
+        if (args.Length is < 1 or > 2)
+        {
+            Console.Error.WriteLine("引数に製品DLLのパスと、必要に応じて参照先YMM4フォルダーを指定してください。");
+            return 1;
+        }
+
         try
         {
-            Ymm4VerificationRuntime.Initialize();
+            Ymm4VerificationRuntime.Initialize(args.Length == 2 ? args[1] : null);
             System.Runtime.Loader.AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.GetFullPath(args[0]));
             typeof(OutsideDropletPhysicsRenderingVerification).GetMethod(nameof(OutsideDropletPhysicsRenderingVerification.Run))!.Invoke(null, null);
             Console.WriteLine("CPUと表示の接続10群は全件合格しました。");
@@ -252,29 +258,29 @@ internal static class OutsideDropletPhysicsRenderingVerification
         Drop[] cases = [moving, Drop.Make(2, 0, 0, 80), Drop.Make(3, 1919, 1079, 80),
             Drop.Make(4, 960, 540, 2000), Drop.Make(5, -5, 500, 12), Drop.Make(6, 400, 400, .001)];
         foreach (var trailLength in new[] { 0f, 1f })
-        foreach (var height in new[] { 360f, 1080f, 2160f })
-        {
-            var width = height * 16 / 9;
-            var parameters = Parameters() with { OutsideDropletTrailLength = trailLength };
-            var tiled = Packet.Create(cases, parameters, 31, -17, width, height);
-            var full = Packet.Create(cases, parameters, 31, -17, width, height, fullScan: true);
-            Equal(0f, tiled.Frame.W, "区画走査フラグ");
-            Equal(1f, full.Frame.W, "全走査フラグ");
-            full.Frame.W = 0;
-            Check(PacketBytes(tiled).SequenceEqual(PacketBytes(full)), "走査方式以外のGPU定数が変化しました。");
-            Equal(31f, tiled.Style.X, "非ゼロ原点X");
-            Equal(-17f, tiled.Style.Y, "非ゼロ原点Y");
-            Equal((float)cases.Length, tiled.Diagnostic.Y, "全走査へ渡す滴数");
-            if (height == 1080 && trailLength == 1)
+            foreach (var height in new[] { 360f, 1080f, 2160f })
             {
-                Equal(new Vector4(121, 720, 18, 1.8f), tiled.Heads[0], "移動滴のCPU座標・半径・縦倍率");
-                Equal(420f, tiled.Trails[0].X, "最大300基準pxの水筋始点");
-                Equal(1f, tiled.Trails[0].Y, "移動滴の水筋有効フラグ");
+                var width = height * 16 / 9;
+                var parameters = Parameters() with { OutsideDropletTrailLength = trailLength };
+                var tiled = Packet.Create(cases, parameters, 31, -17, width, height);
+                var full = Packet.Create(cases, parameters, 31, -17, width, height, fullScan: true);
+                Equal(0f, tiled.Frame.W, "区画走査フラグ");
+                Equal(1f, full.Frame.W, "全走査フラグ");
+                full.Frame.W = 0;
+                Check(PacketBytes(tiled).SequenceEqual(PacketBytes(full)), "走査方式以外のGPU定数が変化しました。");
+                Equal(31f, tiled.Style.X, "非ゼロ原点X");
+                Equal(-17f, tiled.Style.Y, "非ゼロ原点Y");
+                Equal((float)cases.Length, tiled.Diagnostic.Y, "全走査へ渡す滴数");
+                if (height == 1080 && trailLength == 1)
+                {
+                    Equal(new Vector4(121, 720, 18, 1.8f), tiled.Heads[0], "移動滴のCPU座標・半径・縦倍率");
+                    Equal(420f, tiled.Trails[0].X, "最大300基準pxの水筋始点");
+                    Equal(1f, tiled.Trails[0].Y, "移動滴の水筋有効フラグ");
+                }
+                for (var slot = 0; slot < cases.Length; slot++) VerifyHeadAndTrail(tiled, slot);
+                for (var y = 0; y < 16; y++)
+                    for (var x = 0; x < 16; x++) Check(HasReference(tiled, x, y, 3), "巨大滴が区画から脱落しました。");
             }
-            for (var slot = 0; slot < cases.Length; slot++) VerifyHeadAndTrail(tiled, slot);
-            for (var y = 0; y < 16; y++)
-            for (var x = 0; x < 16; x++) Check(HasReference(tiled, x, y, 3), "巨大滴が区画から脱落しました。");
-        }
     }
 
     private static void VerifyHeadAndTrail(Packet packet, int slot)
@@ -324,8 +330,16 @@ internal static class OutsideDropletPhysicsRenderingVerification
         Equal(128, settings.InitialCount, "水滴量50%の初期滴数");
         Equal(1920d, settings.Width, "1080基準の幅");
         settings.Validate();
-        var later = parameters with { OutsideDropletFrame = 600, OutsideDropletFps = 30, OutsideDropletLocalTimeSeconds = 0,
-            OutsideDropletAppearance = 2, OutsideDropletTrailLength = 0, OutsideDropletFallFrequency = 4, OutsideDropletFallingRatio = 0 };
+        var later = parameters with
+        {
+            OutsideDropletFrame = 600,
+            OutsideDropletFps = 30,
+            OutsideDropletLocalTimeSeconds = 0,
+            OutsideDropletAppearance = 2,
+            OutsideDropletTrailLength = 0,
+            OutsideDropletFallFrequency = 4,
+            OutsideDropletFallingRatio = 0
+        };
         Equal(settings, OutsideDropletPhysicsCustomEffect.CreateSettings(later, 3840, 2160), "時刻・表示設定だけで物理設定が変わりました。");
         foreach (var (width, height) in new[] { (1f, 4096f), (20000f, 1f) })
         {
@@ -337,8 +351,15 @@ internal static class OutsideDropletPhysicsRenderingVerification
         var onset = OutsideDropletPhysicsCustomEffect.CreateSettings(rain, 1920, 1080);
         Equal(150L, onset.StartTick, "雨の開始tick");
         Equal(300L, onset.OnsetTicks, "雨の出現期間tick");
-        var dry = rain with { OutsideDropletRainEnabled = 0, OutsideDropletFallEnabled = 0, OutsideDropletAmount = 0,
-            OutsideDropletSupplyScale = 4, OutsideDropletMergeEnabled = 0, OutsideDropletFrame = 60 };
+        var dry = rain with
+        {
+            OutsideDropletRainEnabled = 0,
+            OutsideDropletFallEnabled = 0,
+            OutsideDropletAmount = 0,
+            OutsideDropletSupplyScale = 4,
+            OutsideDropletMergeEnabled = 0,
+            OutsideDropletFrame = 60
+        };
         var supply = OutsideDropletPhysicsCustomEffect.CreateSettings(dry, 1920, 1080);
         Equal(0L, supply.StartTick, "降り始めOFFで旧開始時刻を使いました。");
         var physics = new Physics(supply);

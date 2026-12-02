@@ -75,8 +75,8 @@ internal struct OutsideDropletPhysicsGpuConstants
             var minY = Tile(Math.Min(y - radius * vertical - 2, trailTop - radius * .2f - 2), height);
             var maxY = Tile(y + radius * vertical + 2, height);
             for (int tileY = minY; tileY <= maxY; tileY++)
-            for (int tileX = minX; tileX <= maxX; tileX++)
-                words[(tileY * 16 + tileX) * 16 + i / 32] |= 1u << (i % 32);
+                for (int tileX = minX; tileX <= maxX; tileX++)
+                    words[(tileY * 16 + tileX) * 16 + i / 32] |= 1u << (i % 32);
         }
         return packet;
     }

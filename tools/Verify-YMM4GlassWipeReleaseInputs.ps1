@@ -87,7 +87,6 @@ foreach ($directory in @(
 foreach ($relativePath in @(
         'LICENSE.txt',
         'Directory.Build.props.sample',
-        'docs\INSTALLER_README.txt',
         'src\YMM4GlassWipe\Assets\Brushes\hand-mask.png',
         'src\YMM4GlassWipe\Assets\Brushes\shoe-print-mask.png',
         'tools\Release-YMM4GlassWipe.ps1',
@@ -117,7 +116,8 @@ trainedAlgorithmicMedia
 cryptographic validity of the C2PA signature has not been verified
 General influence from the AI model's training data has not been verified
 '@
-Write-Utf8Text -Path (Join-Path $fixtureRoot 'THIRD_PARTY_NOTICES.md') -Text @'
+$noticesPath = Join-Path $fixtureRoot 'THIRD_PARTY_NOTICES.md'
+$noticesText = @'
 YukkuriMovieMaker 4
 Vortice.D3DCompiler
 2.1.8-beta
@@ -130,9 +130,11 @@ Newtonsoft.Json
 D3DCompiler_47_cor3.dll
 Windows SDK License
 A05F99734F7C4822FEFC12B367AF21FD0976ED6608752FB1E1E80B6ECE7ECBBB
+3E56C1A0867AA04CBCA948B3664FCAC5D51275865CD044A45A3FD6CE636EE914
 © Microsoft Corporation. All rights reserved.
 not included in the `.ymme` package
 '@
+Write-Utf8Text -Path $noticesPath -Text $noticesText
 
 $results = [System.Collections.Generic.List[object]]::new()
 $releaseScriptText = [System.IO.File]::ReadAllText(
@@ -159,6 +161,23 @@ $results.Add((Invoke-LicensingVerification `
             -FixtureRoot $fixtureRoot `
             -ExpectedSuccess $true `
             -CaseName '内部文書なし'))
+
+$currentCompilerHash = '3E56C1A0867AA04CBCA948B3664FCAC5D51275865CD044A45A3FD6CE636EE914'
+try {
+    foreach ($case in @(
+            @{ Name = '現行シェーダーコンパイラのハッシュ欠落'; Replacement = '' },
+            @{ Name = '現行シェーダーコンパイラのハッシュ誤記'; Replacement = $currentCompilerHash.Substring(0, 63) + '0' })) {
+        Write-Utf8Text -Path $noticesPath -Text $noticesText.Replace($currentCompilerHash, $case.Replacement)
+        $results.Add((Invoke-LicensingVerification `
+                    -FixtureRoot $fixtureRoot `
+                    -ExpectedSuccess $false `
+                    -CaseName $case.Name `
+                    -ExpectedErrorText "THIRD_PARTY_NOTICES.mdの必須記録がありません: $currentCompilerHash"))
+    }
+}
+finally {
+    Write-Utf8Text -Path $noticesPath -Text $noticesText
+}
 
 $requiredGuidePath = Join-Path $fixtureRoot 'docs\USER_GUIDE.md'
 $heldGuidePath = Join-Path $runRoot 'USER_GUIDE.md.held'

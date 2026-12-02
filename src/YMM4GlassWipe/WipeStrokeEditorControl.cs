@@ -19,9 +19,11 @@ internal sealed class WipeStrokeEditorControl : UserControl, IPropertyEditorCont
             new PropertyMetadata(string.Empty, OnEncodedDocumentChanged));
 
     private readonly StackPanel _content = new();
+    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Firebrick };
     private WipeStrokeDocument _document = WipeStrokeDocument.CreateStarter();
     private bool _isRebuilding;
     private bool _suppressDocumentReload;
+    private bool _hasInvalidDocument;
 
     public WipeStrokeEditorControl()
     {
@@ -73,9 +75,15 @@ internal sealed class WipeStrokeEditorControl : UserControl, IPropertyEditorCont
 
     private void LoadDocument(string? encoded)
     {
-        _document = WipeStrokeDocumentCodec.TryDecode(encoded, out var document)
-            ? document
-            : WipeStrokeDocument.CreateStarter();
+        var decoded = WipeStrokeDocumentCodec.TryDecode(encoded, out var document);
+        _hasInvalidDocument = !decoded && !string.IsNullOrWhiteSpace(encoded);
+        if (decoded)
+            _document = document;
+        else if (!_hasInvalidDocument)
+            _document = WipeStrokeDocument.CreateStarter();
+        _status.Text = _hasInvalidDocument
+            ? "保存された軌跡を読み込めません。元の保存値を保持しています。プリセットから正常な軌跡を適用してください。"
+            : string.Empty;
         Rebuild();
     }
 
@@ -85,6 +93,9 @@ internal sealed class WipeStrokeEditorControl : UserControl, IPropertyEditorCont
         try
         {
             _content.Children.Clear();
+            _content.Children.Add(_status);
+            if (_hasInvalidDocument)
+                return;
 
             if (!WipeStrokeDocumentCodec.TryDecode(EncodedDocument, out _))
             {
@@ -104,7 +115,7 @@ internal sealed class WipeStrokeEditorControl : UserControl, IPropertyEditorCont
                     return;
                 }
 
-                ApplyEdit(() => _document.Strokes.Add(CreateStarterStroke()));
+                ApplyEdit(candidate => candidate.Strokes.Add(CreateStarterStroke()));
             });
             addStroke.IsEnabled = _document.Strokes.Count < WipeStrokeDocument.MaximumStrokeCount;
             _content.Children.Add(addStroke);
@@ -141,7 +152,7 @@ internal sealed class WipeStrokeEditorControl : UserControl, IPropertyEditorCont
         moveDown.IsEnabled = strokeIndex + 1 < _document.Strokes.Count;
         commands.Children.Add(moveDown);
         commands.Children.Add(CreateButton("削除", (_, _) =>
-            ApplyEdit(() => _document.Strokes.RemoveAt(strokeIndex))));
+            ApplyEdit(candidate => candidate.Strokes.RemoveAt(strokeIndex))));
 
         var addPoint = CreateButton("制御点を追加", (_, _) => AddPoint(strokeIndex));
         addPoint.IsEnabled = stroke.Points.Count < WipeStrokeDocument.MaximumPointCountPerStroke;
@@ -219,7 +230,7 @@ internal sealed class WipeStrokeEditorControl : UserControl, IPropertyEditorCont
         moveDown.IsEnabled = pointIndex + 1 < _document.Strokes[strokeIndex].Points.Count;
         commands.Children.Add(moveDown);
         commands.Children.Add(CreateButton("削除", (_, _) =>
-            ApplyEdit(() => _document.Strokes[strokeIndex].Points.RemoveAt(pointIndex))));
+            ApplyEdit(candidate => candidate.Strokes[strokeIndex].Points.RemoveAt(pointIndex))));
         panel.Children.Add(commands);
 
         return panel;
@@ -231,7 +242,7 @@ internal sealed class WipeStrokeEditorControl : UserControl, IPropertyEditorCont
         double minimum,
         double maximum,
         bool integerOnly,
-        Action<double> applyValue)
+        Func<double, bool> applyValue)
     {
         var committedValue = NormalizeValue(value, minimum, maximum, integerOnly);
         var panel = new StackPanel
@@ -265,8 +276,10 @@ internal sealed class WipeStrokeEditorControl : UserControl, IPropertyEditorCont
                 return;
             }
 
-            applyValue(editedValue);
-            committedValue = editedValue;
+            if (applyValue(editedValue))
+                committedValue = editedValue;
+            else
+                textBox.Text = FormatValue(committedValue, integerOnly);
         };
         panel.Children.Add(textBox);
         return panel;
@@ -280,19 +293,20 @@ internal sealed class WipeStrokeEditorControl : UserControl, IPropertyEditorCont
             return;
         }
 
-        ApplyEdit(() =>
+        ApplyEdit(candidate =>
         {
-            var point = points.Count == 0
+            var candidatePoints = candidate.Strokes[strokeIndex].Points;
+            var point = candidatePoints.Count == 0
                 ? new WipeStrokePoint(
                     0,
                     WipeStrokeDocument.CanvasPixelWidth / 2,
                     WipeStrokeDocument.CanvasPixelHeight / 2,
                     100)
-                : points[^1] with
+                : candidatePoints[^1] with
                 {
-                    TimelinePercent = Math.Min(100, points[^1].TimelinePercent + 10),
+                    TimelinePercent = Math.Min(100, candidatePoints[^1].TimelinePercent + 10),
                 };
-            points.Add(point);
+            candidatePoints.Add(point);
         });
     }
 
@@ -304,8 +318,8 @@ internal sealed class WipeStrokeEditorControl : UserControl, IPropertyEditorCont
             return;
         }
 
-        ApplyEdit(() => (_document.Strokes[strokeIndex], _document.Strokes[destination]) =
-            (_document.Strokes[destination], _document.Strokes[strokeIndex]));
+        ApplyEdit(candidate => (candidate.Strokes[strokeIndex], candidate.Strokes[destination]) =
+            (candidate.Strokes[destination], candidate.Strokes[strokeIndex]));
     }
 
     private void MovePoint(int strokeIndex, int pointIndex, int offset)
@@ -317,49 +331,58 @@ internal sealed class WipeStrokeEditorControl : UserControl, IPropertyEditorCont
             return;
         }
 
-        ApplyEdit(() => (points[pointIndex], points[destination]) =
-            (points[destination], points[pointIndex]));
+        ApplyEdit(candidate =>
+        {
+            var candidatePoints = candidate.Strokes[strokeIndex].Points;
+            (candidatePoints[pointIndex], candidatePoints[destination]) =
+                (candidatePoints[destination], candidatePoints[pointIndex]);
+        });
     }
 
-    private void UpdatePoint(
+    private bool UpdatePoint(
         int strokeIndex,
         int pointIndex,
         Func<WipeStrokePoint, WipeStrokePoint> update)
     {
-        ApplyEdit(() =>
+        return ApplyEdit(candidate =>
         {
-            var current = _document.Strokes[strokeIndex].Points[pointIndex];
-            _document.Strokes[strokeIndex].Points[pointIndex] = update(current);
+            var current = candidate.Strokes[strokeIndex].Points[pointIndex];
+            candidate.Strokes[strokeIndex].Points[pointIndex] = update(current);
         }, rebuild: false);
     }
 
-    private void ApplyEdit(Action edit, bool rebuild = true)
+    private bool ApplyEdit(Action<WipeStrokeDocument> edit, bool rebuild = true)
     {
+        if (_hasInvalidDocument)
+            return false;
+        var candidate = _document.DeepClone();
+        edit(candidate);
+        if (!WipeStrokeDocumentCodec.TryEncode(candidate, out var encoded, out var error) ||
+            !WipeStrokeDocumentCodec.TryDecode(encoded, out var decoded))
+        {
+            _status.Text = error ?? "編集した軌跡を再読込できません。直前の軌跡は変更していません。";
+            return false;
+        }
+        _status.Text = string.Empty;
+        if (string.Equals(encoded, EncodedDocument, StringComparison.Ordinal))
+            return true;
         BeginEdit?.Invoke(this, EventArgs.Empty);
         try
         {
-            edit();
-            var encoded = WipeStrokeDocumentCodec.Encode(_document);
-            if (string.Equals(encoded, EncodedDocument, StringComparison.Ordinal))
+            var wasSuppressingDocumentReload = _suppressDocumentReload;
+            _suppressDocumentReload = true;
+            try
             {
-                if (rebuild)
-                {
-                    LoadDocument(encoded);
-                }
+                SetCurrentValue(EncodedDocumentProperty, encoded);
             }
-            else
+            finally
             {
-                var wasSuppressingDocumentReload = _suppressDocumentReload;
-                _suppressDocumentReload = !rebuild;
-                try
-                {
-                    SetCurrentValue(EncodedDocumentProperty, encoded);
-                }
-                finally
-                {
-                    _suppressDocumentReload = wasSuppressingDocumentReload;
-                }
+                _suppressDocumentReload = wasSuppressingDocumentReload;
             }
+            _document = decoded;
+            if (rebuild)
+                Rebuild();
+            return true;
         }
         finally
         {

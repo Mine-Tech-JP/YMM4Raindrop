@@ -192,7 +192,7 @@ internal sealed partial class OutsideDropletPhysicsSimulation
             if (Bodies[i].Mass <= 0) continue;
             var b = Bounds(Bodies[i]);
             for (int y = b.Y0; y <= b.Y1; y++)
-            for (int x = b.X0; x <= b.X1; x++) grid[(y * GridX + x) * 4 + i / 64] |= 1UL << (i % 64);
+                for (int x = b.X0; x <= b.X1; x++) grid[(y * GridX + x) * 4 + i / 64] |= 1UL << (i % 64);
         }
     }
 
@@ -211,8 +211,8 @@ internal sealed partial class OutsideDropletPhysicsSimulation
                 candidates.Clear();
                 var bounds = Bounds(a);
                 for (int y = bounds.Y0; y <= bounds.Y1; y++)
-                for (int x = bounds.X0; x <= bounds.X1; x++)
-                for (int w = 0; w < 4; w++) candidates[w] |= grid[(y * GridX + x) * 4 + w];
+                    for (int x = bounds.X0; x <= bounds.X1; x++)
+                        for (int w = 0; w < 4; w++) candidates[w] |= grid[(y * GridX + x) * 4 + w];
                 for (int w = i / 64; w < 4; w++)
                 {
                     var mask = candidates[w];

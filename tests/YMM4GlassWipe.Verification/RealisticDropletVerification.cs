@@ -47,8 +47,12 @@ internal static class RealisticDropletVerification
 
     internal static void VerifyQuadAndUi()
     {
-        var effect = new GlassWipeVideoEffect { OutsideDropletAmount = 50, RegionShape = GlassWipeRegionShape.Quad,
-            OutsideDropletMotionMode = OutsideDropletMotionMode.Legacy };
+        var effect = new GlassWipeVideoEffect
+        {
+            OutsideDropletAmount = 50,
+            RegionShape = GlassWipeRegionShape.Quad,
+            OutsideDropletMotionMode = OutsideDropletMotionMode.Legacy
+        };
         var notifications = new List<string?>();
         ((INotifyPropertyChanged)effect).PropertyChanged += (_, args) => notifications.Add(args.PropertyName);
         foreach (var saved in new[] { false, true })
@@ -76,8 +80,11 @@ internal static class RealisticDropletVerification
     {
         var constants = new GlassCompositeConstants
         {
-            OutsideDropletRenderPass = 1, OutsideDropletAppearance = 2,
-            OutsideDropletAmount = 1, OutsideDropletStrength = 1, InputHeight = 1080,
+            OutsideDropletRenderPass = 1,
+            OutsideDropletAppearance = 2,
+            OutsideDropletAmount = 1,
+            OutsideDropletStrength = 1,
+            InputHeight = 1080,
         };
         Equal(257, OutsideDropletRefraction.GetPadding(constants), "1080pで変位と補間の範囲を確保");
         constants.InputHeight = 2160;

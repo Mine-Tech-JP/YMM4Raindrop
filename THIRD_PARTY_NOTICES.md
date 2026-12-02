@@ -150,8 +150,9 @@ SOFTWARE.
 - Distribution: not included in the `.ymme` package
 - License identified by Microsoft's Windows component license information: Windows SDK License
 - License information: https://github.com/dotnet/core/blob/main/license-information-windows.md
-- Audited binary version: 10.0.26100.7705
-- Audited binary SHA-256: `A05F99734F7C4822FEFC12B367AF21FD0976ED6608752FB1E1E80B6ECE7ECBBB`
+- YMM4 Lite 4.58.0.0 binary version: 10.0.28000.2705
+- YMM4 Lite 4.58.0.0 binary SHA-256: `3E56C1A0867AA04CBCA948B3664FCAC5D51275865CD044A45A3FD6CE636EE914`
+- Earlier audited binary (10.0.26100.7705) SHA-256: `A05F99734F7C4822FEFC12B367AF21FD0976ED6608752FB1E1E80B6ECE7ECBBB`
 - Company metadata in the audited binary: Microsoft Corporation
 - Copyright metadata in the audited binary: © Microsoft Corporation. All rights reserved.
 

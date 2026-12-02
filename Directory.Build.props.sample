@@ -2,7 +2,7 @@
 
 <Project>
   <PropertyGroup>
-    <!-- このファイルをDirectory.Build.propsへコピーし、末尾の\を含むYMM4フォルダを指定する。 -->
-    <YMM4DirPath>C:\Path\To\YukkuriMovieMaker4L\</YMM4DirPath>
+    <!-- このファイルをDirectory.Build.propsへコピーし、末尾の\を含むYMM4 Lite 4.58.0.0の絶対パスを指定する。 -->
+    <YMM4DirPath>$(MSBuildThisFileDirectory)..\YukkuriMovieMaker4\</YMM4DirPath>
   </PropertyGroup>
 </Project>

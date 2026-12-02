@@ -11,29 +11,29 @@ internal static class RectangleTurnVerification
     public static void VerifyBoundaryOrientation()
     {
         foreach (var length in new[] { 150, 487 })
-        foreach (var follow in new[] { 0f, 0.5f, 1f })
-        foreach (var dimensions in new[] { (50f, 600f), (600f, 50f) })
-        {
-            var (samples, style) = Create(length, dimensions.Item1, dimensions.Item2, follow);
-            var boundaries = 0;
-            for (var i = 2; i < samples.Length; i++)
-            {
-                if (samples[i - 1].AccumulationGroup == samples[i].AccumulationGroup) continue;
-                boundaries++;
-                var before = WipeBrushStampGenerator.Generate(samples[..i], 0, Geometry, style);
-                var crossing = WipeBrushStampGenerator.Generate(samples[..(i + 1)], i, Geometry, style);
-                Check(before.Count > 0 && crossing.Count > 0, "折り返しの検証用スタンプが必要です。");
-                var previousAxis = Axis(before[^1]);
-                foreach (var stamp in crossing)
+            foreach (var follow in new[] { 0f, 0.5f, 1f })
+                foreach (var dimensions in new[] { (50f, 600f), (600f, 50f) })
                 {
-                    Check(Vector2.Dot(previousAxis, Axis(stamp)) > 0.9999f,
-                        $"四角形の折り返し区間で余分に傾きました。長さ={length}, frame={i}, 追従={follow}, 寸法={dimensions}");
-                    Check(stamp.AccumulationGroup == samples[i].AccumulationGroup,
-                        "境界の累積グループを維持する必要があります。");
+                    var (samples, style) = Create(length, dimensions.Item1, dimensions.Item2, follow);
+                    var boundaries = 0;
+                    for (var i = 2; i < samples.Length; i++)
+                    {
+                        if (samples[i - 1].AccumulationGroup == samples[i].AccumulationGroup) continue;
+                        boundaries++;
+                        var before = WipeBrushStampGenerator.Generate(samples[..i], 0, Geometry, style);
+                        var crossing = WipeBrushStampGenerator.Generate(samples[..(i + 1)], i, Geometry, style);
+                        Check(before.Count > 0 && crossing.Count > 0, "折り返しの検証用スタンプが必要です。");
+                        var previousAxis = Axis(before[^1]);
+                        foreach (var stamp in crossing)
+                        {
+                            Check(Vector2.Dot(previousAxis, Axis(stamp)) > 0.9999f,
+                                $"四角形の折り返し区間で余分に傾きました。長さ={length}, frame={i}, 追従={follow}, 寸法={dimensions}");
+                            Check(stamp.AccumulationGroup == samples[i].AccumulationGroup,
+                                "境界の累積グループを維持する必要があります。");
+                        }
+                    }
+                    Check(boundaries == 6, "3.5往復の全6境界を検証する必要があります。");
                 }
-            }
-            Check(boundaries == 6, "3.5往復の全6境界を検証する必要があります。");
-        }
     }
 
     public static void VerifyStreamingAndSeek()
@@ -66,30 +66,30 @@ internal static class RectangleTurnVerification
     public static void VerifyPartialFollowAcrossReturn()
     {
         foreach (var length in new[] { 150, 487 })
-        foreach (var dimensions in new[] { (50f, 600f), (600f, 50f) })
-        foreach (var manualDegrees in new[] { -10f, -20f })
-        for (var percent = 0; percent <= 100; percent += 10)
-        {
-            var (samples, style) = Create(length, dimensions.Item1, dimensions.Item2, percent / 100f);
-            samples = samples.Select(sample => sample with
-            {
-                RotationRadians = manualDegrees * MathF.PI / 180,
-            }).ToArray();
-            var stamps = WipeBrushStampGenerator.Generate(samples, 0, Geometry, style);
-            for (var i = 1; i < stamps.Count; i++)
-            {
-                var previous = Axis(stamps[i - 1]);
-                var current = Axis(stamps[i]);
-                var angle = MathF.Acos(Math.Clamp(Vector2.Dot(previous, current), -1, 1)) * 180 / MathF.PI;
-                Check(angle < 15,
-                    $"復路を含む全区間で姿勢が急変しました。追従={percent}%, 手動角={manualDegrees}, 長さ={length}, 角度差={angle}");
-            }
-            // 境界だけでなく、その直後も低い追従率のまま連続生成・再構築が一致する。
-            var state = new WipeBrushStampGenerator.StreamState(0);
-            var streamed = new List<WipeBrushStamp>();
-            foreach (var sample in samples) state.Append(sample, Geometry, style, streamed);
-            Check(stamps.SequenceEqual(streamed), $"追従{percent}%の全区間で連続生成が一致しません。");
-        }
+            foreach (var dimensions in new[] { (50f, 600f), (600f, 50f) })
+                foreach (var manualDegrees in new[] { -10f, -20f })
+                    for (var percent = 0; percent <= 100; percent += 10)
+                    {
+                        var (samples, style) = Create(length, dimensions.Item1, dimensions.Item2, percent / 100f);
+                        samples = samples.Select(sample => sample with
+                        {
+                            RotationRadians = manualDegrees * MathF.PI / 180,
+                        }).ToArray();
+                        var stamps = WipeBrushStampGenerator.Generate(samples, 0, Geometry, style);
+                        for (var i = 1; i < stamps.Count; i++)
+                        {
+                            var previous = Axis(stamps[i - 1]);
+                            var current = Axis(stamps[i]);
+                            var angle = MathF.Acos(Math.Clamp(Vector2.Dot(previous, current), -1, 1)) * 180 / MathF.PI;
+                            Check(angle < 15,
+                                $"復路を含む全区間で姿勢が急変しました。追従={percent}%, 手動角={manualDegrees}, 長さ={length}, 角度差={angle}");
+                        }
+                        // 境界だけでなく、その直後も低い追従率のまま連続生成・再構築が一致する。
+                        var state = new WipeBrushStampGenerator.StreamState(0);
+                        var streamed = new List<WipeBrushStamp>();
+                        foreach (var sample in samples) state.Append(sample, Geometry, style, streamed);
+                        Check(stamps.SequenceEqual(streamed), $"追従{percent}%の全区間で連続生成が一致しません。");
+                    }
     }
 
     private static (WipePathSample[] Samples, WipePathStyle Style) Create(
@@ -101,7 +101,8 @@ internal static class RectangleTurnVerification
             3.5, length, length, 10, 100, Geometry, 3);
         var samples = generated.Samples.Select(sample => sample with
         {
-            BrushWidthPixels = width, BrushHeightPixels = height,
+            BrushWidthPixels = width,
+            BrushHeightPixels = height,
             RotationRadians = -20 * MathF.PI / 180,
         }).ToArray();
         return (samples, generated.Style with

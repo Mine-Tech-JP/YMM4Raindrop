@@ -2,7 +2,6 @@
 
 using System.IO;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using YukkuriMovieMaker.Commons;
@@ -41,9 +40,10 @@ internal sealed class DetailedWipeUserPresetStore
 {
     public const int MaximumPresetCount = 100;
     public const int MaximumNameLength = 64;
-    public const int MaximumFileBytes = 128 * 1024 * 1024;
+    public const int MaximumFileBytes = WipeDataLimits.PresetFileBytes;
     private readonly string _filePath;
     private readonly string? _legacyFilePath;
+    private readonly int _maximumFileBytes;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -55,8 +55,12 @@ internal sealed class DetailedWipeUserPresetStore
 
     public DetailedWipeUserPresetStore(
         string? filePath = null,
-        string? legacyFilePath = null)
+        string? legacyFilePath = null,
+        int maximumFileBytes = MaximumFileBytes)
     {
+        if (maximumFileBytes is < 1 or > MaximumFileBytes)
+            throw new ArgumentOutOfRangeException(nameof(maximumFileBytes));
+        _maximumFileBytes = maximumFileBytes;
         if (filePath is null)
         {
             _filePath = GetDefaultFilePath();
@@ -76,6 +80,10 @@ internal sealed class DetailedWipeUserPresetStore
 
     public string? LegacyFilePath => _legacyFilePath;
 
+    private string FileSizeDescription => _maximumFileBytes == MaximumFileBytes
+        ? "128 MiB"
+        : $"{_maximumFileBytes:N0} バイト";
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static string GetDefaultFilePath() => Path.Combine(
         AppDirectories.SettingDirectory,
@@ -93,14 +101,15 @@ internal sealed class DetailedWipeUserPresetStore
 
         if (!BoundedFileReader.TryDeserializeJson<DetailedWipeUserPresetFile>(
                 sourcePath,
-                MaximumFileBytes,
+                _maximumFileBytes,
                 JsonOptions,
                 out var file,
                 out var exceededMaximum,
-                out _))
+                out _,
+                DetailedWipePresetFileGuard.Validate))
         {
             error = exceededMaximum
-                ? $"ユーザープリセットは{MaximumFileBytes / 1024 / 1024} MiB以下にしてください。"
+                ? $"ユーザープリセットは{FileSizeDescription}以下にしてください。既存ファイルは変更していません。"
                 : "ユーザープリセットを読み込めません。この版と互換性がないか、ファイルが破損しています。既存ファイルは変更していません。バックアップ後に退避し、必要な設定を現在値から登録し直してください。";
             return [];
         }
@@ -193,13 +202,17 @@ internal sealed class DetailedWipeUserPresetStore
     private bool Save(IEnumerable<DetailedWipeUserPreset> presets, out string? error)
     {
         error = null;
-        var sanitizedPresets = presets
-            .Take(MaximumPresetCount)
-            .Select(preset => TrySanitizePreset(preset))
-            .Where(preset => preset is not null)
-            .Cast<DetailedWipeUserPreset>()
-            .ToList();
-        var file = new DetailedWipeUserPresetFile { Presets = sanitizedPresets };
+        var candidate = new DetailedWipeUserPresetFile { Presets = presets.Take(MaximumPresetCount + 1).ToList() };
+        if (!TrySanitizeFile(candidate, out var file))
+        {
+            error = "登録件数または設定が不正です。既存ファイルは変更していません。";
+            return false;
+        }
+        if (!JsonSizeCounter.TryMeasure(file, JsonOptions, _maximumFileBytes, out var expectedBytes))
+        {
+            error = $"ユーザープリセットの合計容量が上限の{FileSizeDescription}を超えます。既存ファイルは変更していません。";
+            return false;
+        }
         var directory = Path.GetDirectoryName(_filePath);
         if (string.IsNullOrWhiteSpace(directory))
         {
@@ -207,15 +220,17 @@ internal sealed class DetailedWipeUserPresetStore
             return false;
         }
 
-        var temporaryPath = _filePath + ".tmp";
+        var temporaryPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         var backupPath = _filePath + ".bak";
         try
         {
             Directory.CreateDirectory(directory);
-            File.WriteAllText(
-                temporaryPath,
-                JsonSerializer.Serialize(file, JsonOptions),
-                new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, file, JsonOptions);
+                if (stream.Length != expectedBytes || stream.Length > _maximumFileBytes)
+                    throw new IOException("保存前に確認したJSON容量と一致しません。");
+            }
             if (File.Exists(_filePath))
             {
                 File.Replace(temporaryPath, _filePath, backupPath, ignoreMetadataErrors: true);

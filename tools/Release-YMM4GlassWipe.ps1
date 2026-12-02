@@ -20,13 +20,15 @@ if ($PSVersionTable.PSVersion -lt [Version]'7.2') {
     throw 'このスクリプトにはPowerShell 7.2以降が必要です。pwshで実行してください。'
 }
 
-$releaseVersion = '1.0.0'
+$releaseVersion = '1.0.1'
 $expectedMplLicenseSha256 = '3F3D9E0024B1921B067D6F7F88DEB4A60CBE7A78E76C64E3F1D7FC3B779B9D04'
 $expectedPackageEntries = @(
-    'README.txt',
     'YMM4GlassWipe.dll',
     'LICENSE.txt',
-    'SOURCE_CODE.txt'
+    'THIRD_PARTY_NOTICES.md',
+    'ASSET_PROVENANCE.md',
+    'SOURCE_CODE.txt',
+    'SHA256SUMS.txt'
 )
 $expectedArchiveTimestamp = [DateTimeOffset]::new(
     1980,
@@ -310,7 +312,7 @@ try {
     Assert-CleanWorktree -Phase '開始前'
 
     if ([string]::IsNullOrWhiteSpace($DotnetPath)) {
-        $portableDotnet = Join-Path $repositoryRoot 'tmp\tooling\dotnet-10.0.400\dotnet.exe'
+        $portableDotnet = Join-Path $repositoryRoot 'tmp\tooling\dotnet-11.0.100\dotnet.exe'
         $DotnetPath = if (Test-Path -LiteralPath $portableDotnet -PathType Leaf) {
             $portableDotnet
         }
@@ -323,8 +325,8 @@ try {
             -CommandType Application `
             -ErrorAction Stop | Select-Object -First 1).Source
     $dotnetVersion = (& $dotnetCommand --version).Trim()
-    if ($LASTEXITCODE -ne 0 -or $dotnetVersion -cne '10.0.400') {
-        throw "リリース生成には.NET SDK 10.0.400が必要です。実際: $dotnetVersion"
+    if ($LASTEXITCODE -ne 0 -or $dotnetVersion -cne '11.0.100') {
+        throw "リリース生成には.NET SDK 11.0.100が必要です。実際: $dotnetVersion"
     }
 
     $head = (& git rev-parse HEAD).Trim()
@@ -348,11 +350,10 @@ try {
 
     $solutionPath = Join-Path $repositoryRoot 'YMM4GlassWipe.sln'
     $verificationProjectPath = Join-Path $repositoryRoot 'tests\YMM4GlassWipe.Verification\YMM4GlassWipe.Verification.csproj'
-    $releaseDllPath = Join-Path $repositoryRoot 'src\YMM4GlassWipe\bin\Release\net10.0-windows10.0.19041.0\YMM4GlassWipe.dll'
+    $releaseDllPath = Join-Path $repositoryRoot 'src\YMM4GlassWipe\bin\Release\net11.0-windows10.0.19041.0\YMM4GlassWipe.dll'
     $guidePath = Join-Path $repositoryRoot 'docs\USER_GUIDE.html'
     $roadmapPath = Join-Path $repositoryRoot 'docs\ROADMAP.html'
     $licensePath = Join-Path $repositoryRoot 'LICENSE.txt'
-    $installerReadmePath = Join-Path $repositoryRoot 'docs\INSTALLER_README.txt'
     $thirdPartyNoticesPath = Join-Path $repositoryRoot 'THIRD_PARTY_NOTICES.md'
     $assetProvenancePath = Join-Path $repositoryRoot 'ASSET_PROVENANCE.md'
     $licensingVerificationScript = Join-Path $repositoryRoot 'tools\Verify-YMM4GlassWipeLicensing.ps1'
@@ -363,7 +364,6 @@ try {
             $projectPath,
             $guidePath,
             $licensePath,
-            $installerReadmePath,
             $thirdPartyNoticesPath,
             $assetProvenancePath,
             $licensingVerificationScript)) {
@@ -389,8 +389,8 @@ try {
         Select-Object -First 1
     if ($projectVersion -cne $releaseVersion -or
         $projectAssemblyVersion -cne '1.0.0.0' -or
-        $projectFileVersion -cne '1.0.0.0') {
-        throw 'csprojのVersion、互換用AssemblyVersion、FileVersionがv1.0.0のリリース定義と一致しません。'
+        $projectFileVersion -cne '1.0.1.0') {
+        throw 'csprojのVersion、互換用AssemblyVersion、FileVersionがv1.0.1のリリース定義と一致しません。'
     }
 
     Assert-HtmlStructure -Path $guidePath
@@ -404,18 +404,19 @@ try {
         '-p:IncludeSourceRevisionInInformationalVersion=false'
     )
     Invoke-CheckedCommand -FilePath $dotnetCommand -ArgumentList @(
-        'restore', $solutionPath, '-p:NuGetAudit=false')
+        'restore', $solutionPath, '-m:1', '-nr:false', '-p:NuGetAudit=false')
     foreach ($configuration in @('Debug', 'Release')) {
         Invoke-CheckedCommand -FilePath $dotnetCommand -ArgumentList (
-            @('build', $solutionPath, '--configuration', $configuration, '--no-restore') +
+            @('build', $solutionPath, '--configuration', $configuration, '--no-restore',
+                '-m:1', '-nr:false', '-p:UseSharedCompilation=false') +
             $versionProperties)
         Invoke-CheckedCommand -FilePath $dotnetCommand -ArgumentList @(
             'run', '--project', $verificationProjectPath, '--configuration', $configuration,
             '--no-build', '--no-restore')
     }
 
-    Invoke-CheckedCommand -FilePath 'git' -ArgumentList @(
-        'show', '--format=', '--check', 'HEAD')
+    Invoke-CheckedCommand -FilePath $dotnetCommand -ArgumentList @(
+        'format', $solutionPath, '--verify-no-changes', '--no-restore')
     Invoke-CheckedCommand -FilePath 'git' -ArgumentList @('diff', '--check')
     Assert-CleanWorktree -Phase '検証後'
 
@@ -435,7 +436,7 @@ try {
     }
     $releaseFileVersion = [System.Diagnostics.FileVersionInfo]::GetVersionInfo(
         $releaseDllPath).FileVersion
-    if ($releaseFileVersion -cne '1.0.0.0') {
+    if ($releaseFileVersion -cne '1.0.1.0') {
         throw "Release DLLのFileVersionが不正です。実際: $releaseFileVersion"
     }
     $releaseAssemblyVersion = [System.Reflection.AssemblyName]::GetAssemblyName(
@@ -466,11 +467,15 @@ try {
     }
 
     $sourceHashes = [ordered]@{
-        'README.txt' = Get-Sha256Hex -Path $installerReadmePath
         'YMM4GlassWipe.dll' = Get-Sha256Hex -Path $releaseDllPath
         'LICENSE.txt' = Get-Sha256Hex -Path $licensePath
+        'THIRD_PARTY_NOTICES.md' = Get-Sha256Hex -Path $thirdPartyNoticesPath
+        'ASSET_PROVENANCE.md' = Get-Sha256Hex -Path $assetProvenancePath
         'SOURCE_CODE.txt' = $sourceCodeHash
     }
+    $manifestText = (($sourceHashes.GetEnumerator() | ForEach-Object {
+                "$($_.Value)  $($_.Key)"
+            }) -join "`n") + "`n"
 
     $null = New-Item -ItemType Directory -Path $outputDirectory
     $packagePath = Join-Path $outputDirectory 'YMM4GlassWipe.ymme'
@@ -489,10 +494,33 @@ try {
             $packageFileStream,
             [System.IO.Compression.ZipArchiveMode]::Create,
             $true)
-        Add-ArchiveFile -Archive $archive -SourcePath $installerReadmePath -EntryName 'README.txt'
         Add-ArchiveFile -Archive $archive -SourcePath $releaseDllPath -EntryName 'YMM4GlassWipe.dll'
         Add-ArchiveFile -Archive $archive -SourcePath $licensePath -EntryName 'LICENSE.txt'
+        Add-ArchiveFile -Archive $archive -SourcePath $thirdPartyNoticesPath -EntryName 'THIRD_PARTY_NOTICES.md'
+        Add-ArchiveFile -Archive $archive -SourcePath $assetProvenancePath -EntryName 'ASSET_PROVENANCE.md'
         Add-ArchiveBytes -Archive $archive -Bytes $sourceCodeBytes -EntryName 'SOURCE_CODE.txt'
+
+        $manifestEntry = $archive.CreateEntry(
+            'SHA256SUMS.txt',
+            [System.IO.Compression.CompressionLevel]::Optimal)
+        $manifestEntry.LastWriteTime = $expectedArchiveTimestamp
+        $manifestStream = $null
+        $writer = $null
+        try {
+            $manifestStream = $manifestEntry.Open()
+            $writer = [System.IO.StreamWriter]::new(
+                $manifestStream,
+                [System.Text.UTF8Encoding]::new($false))
+            $writer.Write($manifestText)
+        }
+        finally {
+            if ($null -ne $writer) {
+                $writer.Dispose()
+            }
+            elseif ($null -ne $manifestStream) {
+                $manifestStream.Dispose()
+            }
+        }
     }
     finally {
         try {
@@ -540,6 +568,21 @@ try {
             if ($entryHashes[$entryName] -ne $sourceHashes[$entryName]) {
                 throw "配布物内の$entryNameが検証済み入力と一致しません。"
             }
+        }
+
+        $manifestEntry = $archive.GetEntry('SHA256SUMS.txt')
+        $manifestReader = [System.IO.StreamReader]::new(
+            $manifestEntry.Open(),
+            [System.Text.UTF8Encoding]::new($false),
+            $true)
+        try {
+            $actualManifest = $manifestReader.ReadToEnd()
+        }
+        finally {
+            $manifestReader.Dispose()
+        }
+        if ($actualManifest -cne $manifestText) {
+            throw '配布物内のSHA256SUMS.txtが検証済み入力のハッシュ一覧と一致しません。'
         }
 
         if ($entryHashes['YMM4GlassWipe.dll'] -ne $sourceHashes['YMM4GlassWipe.dll']) {

@@ -20,14 +20,14 @@ internal static class OutsideDropletFogRenderingVerification
         var blurredWithDroplets = Gaussian3(clearWithDroplets);
 
         var foggedOutline = CompositeFog(clearWithDroplets[1], blurredWithDroplets[1], fogAmount: 1f, wipeMask: 0f);
-        // 直前版は水滴を含まない0.8の背景をぼかし、fog側の固定係数0.06/0.16で黒縁を重ねます。
+        // 旧描画方式では水滴を含まない0.8の背景をぼかし、fog側の固定係数0.06/0.16で黒縁を重ねます。
         var legacySharpOutline = 0.8f * (1f - Saturate(1f * (0.06f / 0.16f) * 1.75f));
         Check(foggedOutline > 0.35f && foggedOutline < 0.45f,
             "ぼかし入力へ入った細い黒縁は近傍色へ広がって薄くなる必要があります。");
         Check(legacySharpOutline > 0.27f && legacySharpOutline < 0.28f,
-            "直前版の固定減衰では細い黒縁も輪郭の形を保って残ります。");
+            "旧描画方式の固定減衰では細い黒縁も輪郭の形を保って残ります。");
         Check(foggedOutline - legacySharpOutline > 0.1f,
-            "曇り越しの細い水滴縁は直前版の鮮明な再重ねより薄くなる必要があります。");
+            "曇り越しの細い水滴縁は旧描画方式の鮮明な再重ねより薄くなる必要があります。");
 
         var wipedOutline = CompositeFog(clearWithDroplets[1], blurredWithDroplets[1], fogAmount: 1f, wipeMask: 1f);
         var noFogOutline = CompositeFog(clearWithDroplets[1], blurredWithDroplets[1], fogAmount: 0f, wipeMask: 0f);

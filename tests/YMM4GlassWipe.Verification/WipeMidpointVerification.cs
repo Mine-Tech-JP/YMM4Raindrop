@@ -131,9 +131,12 @@ internal static class WipeMidpointVerification
         var effect = new GlassWipeVideoEffect
         {
             PathTimingMode = mode,
-            PathStartSeconds = 0.5, PathCompletionSeconds = 3,
-            PathStartFrame = 30, PathCompletionFrame = 180,
-            PathStart = 2.5, PathCompletion = 15,
+            PathStartSeconds = 0.5,
+            PathCompletionSeconds = 3,
+            PathStartFrame = 30,
+            PathCompletionFrame = 180,
+            PathStart = 2.5,
+            PathCompletion = 15,
         };
         SetLinear(effect.SimpleProgress, 0, 100, false);
         return effect;

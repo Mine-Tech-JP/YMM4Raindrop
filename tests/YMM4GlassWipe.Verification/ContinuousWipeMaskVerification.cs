@@ -47,7 +47,7 @@ internal static class ContinuousWipeMaskVerification
         var generated = WipeSimplePathGenerator.Generate(GlassWipeSimplePattern.OffsetRoundTrips,
             GlassWipePathInterpolation.CircularArc, new(25, 40), new(50, 30), new(75, 40),
             3, 22, 135, returnOffsetPercent: 20, wipeAmountPerPassPercent: 100, maskGeometry: geometry);
-        // 添付画面に近い設定を再構成した比較用入力。実プロジェクトを読み込んだものではありません。
+        // 設定値からコードで構成した比較検証用の入力。
         var samples = generated.Samples.Select(s => s with { Size = s.Size * 2.5f }).ToArray();
         foreach (var shape in new[] { GlassWipeBrushShape.Hand, GlassWipeBrushShape.ShoePrint })
         {

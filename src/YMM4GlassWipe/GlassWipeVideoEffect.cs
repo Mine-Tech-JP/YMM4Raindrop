@@ -941,15 +941,21 @@ internal sealed partial class GlassWipeVideoEffect : VideoEffectBase, IJsonOnDes
     [ShowPropertyEditorWhen(nameof(IsDetailedMode), true)]
     public string DetailedPresetExchange
     {
-        get => DetailedWipePresetExchangeCodec.EncodeSnapshot(
+        get => DetailedWipePresetExchangeCodec.TryEncodeSnapshot(
             PathInputMode,
-            CaptureDetailedPresetState());
+            CaptureDetailedPresetState(),
+            _detailedPresetRequestId,
+            _detailedPresetApplySucceeded,
+            out var snapshot) ? snapshot : string.Empty;
         set
         {
             if (DetailedWipePresetExchangeCodec.TryDecode(value, out var exchange) &&
                 exchange.ApplyScope is { } scope)
             {
-                ApplyDetailedPresetState(exchange.State, scope);
+                _detailedPresetRequestId = exchange.RequestId;
+                _detailedPresetApplySucceeded = false;
+                _detailedPresetApplySucceeded = ApplyDetailedPresetState(exchange.State, scope);
+                OnPropertyChanged(nameof(DetailedPresetExchange));
             }
         }
     }
@@ -1523,8 +1529,8 @@ internal sealed partial class GlassWipeVideoEffect : VideoEffectBase, IJsonOnDes
             AnimationType = AnimationType.直線移動,
         };
 
-        // YMM4 4.55.1.1には開始値と終了値が異なるAnimationを生成する公開ファクトリがないため、
-        // 初期化時だけ保存互換用セッターを使用します。通常の評価はGetValue()で行います。
+        // Animationの生成時は既定値を指定し、開始値と終了値は保存互換用セッターで初期化します。
+        // 通常の評価はGetValue()で行います。
 #pragma warning disable CS0618
         animation.From = 0;
         animation.To = 100;

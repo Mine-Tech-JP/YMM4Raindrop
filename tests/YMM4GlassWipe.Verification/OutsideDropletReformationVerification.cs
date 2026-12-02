@@ -41,7 +41,7 @@ internal static class OutsideDropletReformationVerification
 
     public static void VerifyStaggeredReformation()
     {
-        // 利用者の新規初期設定を1920x1080で再現する。修正前は16～16.5秒に99滴が一斉復活した。
+        // 新規エフェクトの初期設定を1920x1080で再現する。修正前は16～16.5秒に99滴が一斉復活した。
         foreach (var rain in new[] { true, false })
         {
             var constants = CreateConstants(rain, 2f);
@@ -74,39 +74,39 @@ internal static class OutsideDropletReformationVerification
     public static void VerifyBoundariesAndSeek()
     {
         foreach (var rain in new[] { true, false })
-        foreach (var speed in new[] { 0.25f, 2f, 4f })
-        {
-            var constants = CreateConstants(rain, speed);
-            var duration = 11f / speed;
-            var offset = rain ? 11f : 0f;
-            var simulation = new OutsideDropletMergeSimulation();
-            var times = new[] { offset + duration * 0.6f, offset + duration * 0.8f,
+            foreach (var speed in new[] { 0.25f, 2f, 4f })
+            {
+                var constants = CreateConstants(rain, speed);
+                var duration = 11f / speed;
+                var offset = rain ? 11f : 0f;
+                var simulation = new OutsideDropletMergeSimulation();
+                var times = new[] { offset + duration * 0.6f, offset + duration * 0.8f,
                 offset + duration - 0.00001f, offset + duration,
                 offset + duration * 1.8f, offset + 2f * duration - 0.00001f,
                 offset + 2f * duration };
-            var expected = times.Select(time => Fingerprint(At(simulation, constants, time))).ToArray();
-            foreach (var index in new[] { 6, 2, 4, 0, 5, 1, 3 })
-            {
-                Check(Fingerprint(At(simulation, constants, times[index])) == expected[index],
-                    "逆順シークで再形成状態が変わってはいけません。");
-                Check(Fingerprint(At(new OutsideDropletMergeSimulation(), constants, times[index])) == expected[index],
-                    "直接シークは連続評価と同じ状態を再構築する必要があります。");
-            }
-            foreach (var boundary in new[] { offset + duration, offset + 2f * duration })
-            {
-                var before = At(simulation, constants, boundary - 0.00001f);
-                var after = At(simulation, constants, boundary);
-                Check(before.Heads.All(head => head.Visibility < 0.001f),
-                    "区間末で落下滴を残してはいけません。");
-                foreach (var cell in before.StaticChanges)
+                var expected = times.Select(time => Fingerprint(At(simulation, constants, time))).ToArray();
+                foreach (var index in new[] { 6, 2, 4, 0, 5, 1, 3 })
                 {
-                    var next = after.StaticChanges.FirstOrDefault(candidate => candidate.CellKey == cell.CellKey);
-                    var nextVisibility = next.CellKey != 0 ? next.Visibility : LayoutVisibility(after, cell);
-                    Check(MathF.Abs(cell.Visibility - nextVisibility) < 0.001f,
-                        "区間境界で静止滴を一斉に復活・消失させてはいけません。");
+                    Check(Fingerprint(At(simulation, constants, times[index])) == expected[index],
+                        "逆順シークで再形成状態が変わってはいけません。");
+                    Check(Fingerprint(At(new OutsideDropletMergeSimulation(), constants, times[index])) == expected[index],
+                        "直接シークは連続評価と同じ状態を再構築する必要があります。");
+                }
+                foreach (var boundary in new[] { offset + duration, offset + 2f * duration })
+                {
+                    var before = At(simulation, constants, boundary - 0.00001f);
+                    var after = At(simulation, constants, boundary);
+                    Check(before.Heads.All(head => head.Visibility < 0.001f),
+                        "区間末で落下滴を残してはいけません。");
+                    foreach (var cell in before.StaticChanges)
+                    {
+                        var next = after.StaticChanges.FirstOrDefault(candidate => candidate.CellKey == cell.CellKey);
+                        var nextVisibility = next.CellKey != 0 ? next.Visibility : LayoutVisibility(after, cell);
+                        Check(MathF.Abs(cell.Visibility - nextVisibility) < 0.001f,
+                            "区間境界で静止滴を一斉に復活・消失させてはいけません。");
+                    }
                 }
             }
-        }
     }
 
     private static float LayoutVisibility(OutsideDropletMergeFrame frame, OutsideDropletStaticChange cell)
@@ -132,14 +132,24 @@ internal static class OutsideDropletReformationVerification
 
     private static GlassCompositeConstants CreateConstants(bool rain, float speed) => new()
     {
-        InputWidth = 1920f, InputHeight = 1080f,
-        RegionCenterX = 0.5f, RegionCenterY = 0.5f, RegionWidth = 1f, RegionHeight = 1f,
-        RegionRotationCos = 1f, QuadValid = 1f,
-        OutsideDropletAmount = 0.7f, OutsideDropletSizeScale = 1f, OutsideDropletSeed = 0f,
-        OutsideDropletFallingRatio = 1f, OutsideDropletFallSpeedScale = speed,
-        OutsideDropletFallFrequency = 1f, OutsideDropletDeformWithSurface = 1f,
+        InputWidth = 1920f,
+        InputHeight = 1080f,
+        RegionCenterX = 0.5f,
+        RegionCenterY = 0.5f,
+        RegionWidth = 1f,
+        RegionHeight = 1f,
+        RegionRotationCos = 1f,
+        QuadValid = 1f,
+        OutsideDropletAmount = 0.7f,
+        OutsideDropletSizeScale = 1f,
+        OutsideDropletSeed = 0f,
+        OutsideDropletFallingRatio = 1f,
+        OutsideDropletFallSpeedScale = speed,
+        OutsideDropletFallFrequency = 1f,
+        OutsideDropletDeformWithSurface = 1f,
         OutsideDropletRainEnabled = rain ? 1f : 0f,
-        OutsideDropletRainStartSeconds = 1f, OutsideDropletRainDurationSeconds = 10f,
+        OutsideDropletRainStartSeconds = 1f,
+        OutsideDropletRainDurationSeconds = 10f,
     };
 
     private static void Check(bool condition, string message)

@@ -6,6 +6,8 @@ namespace YMM4GlassWipe;
 
 internal sealed partial class GlassWipeVideoEffect
 {
+    private Guid? _detailedPresetRequestId;
+    private bool? _detailedPresetApplySucceeded;
     private DetailedWipePresetState CaptureDetailedPresetState()
     {
         return new DetailedWipePresetState
@@ -61,7 +63,7 @@ internal sealed partial class GlassWipeVideoEffect
         };
     }
 
-    private void ApplyDetailedPresetState(
+    private bool ApplyDetailedPresetState(
         DetailedWipePresetState state,
         DetailedWipePresetScope scope)
     {
@@ -71,7 +73,7 @@ internal sealed partial class GlassWipeVideoEffect
                 scope,
                 out var merged))
         {
-            return;
+            return false;
         }
 
         if (DetailedWipePresetScopePolicy.IncludesPath(scope))
@@ -162,6 +164,7 @@ internal sealed partial class GlassWipeVideoEffect
 
         OnPropertyChanged(nameof(DetailedPresetExchange));
         OnPropertyChanged(nameof(UserBrushExchange));
+        return true;
     }
 
     private static DetailedWipeAnimationState CaptureAnimation(Animation animation)

@@ -54,7 +54,8 @@ internal static class BoundedFileReader
         JsonSerializerOptions options,
         out T? value,
         out bool exceededMaximum,
-        out Exception? exception)
+        out Exception? exception,
+        Action<Stream>? validateBeforeDeserialize = null)
     {
         value = default;
         exceededMaximum = false;
@@ -66,6 +67,13 @@ internal static class BoundedFileReader
             if (exceededMaximum)
             {
                 return false;
+            }
+
+            if (validateBeforeDeserialize is not null)
+            {
+                using var validationStream = new BoundedReadStream(stream, maximumByteCount);
+                validateBeforeDeserialize(validationStream);
+                stream.Position = 0;
             }
 
             using var boundedStream = new BoundedReadStream(stream, maximumByteCount);

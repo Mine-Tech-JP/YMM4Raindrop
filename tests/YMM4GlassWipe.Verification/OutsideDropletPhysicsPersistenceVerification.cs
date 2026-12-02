@@ -50,10 +50,14 @@ internal static class OutsideDropletPhysicsPersistenceVerification
         {
             var source = new GlassWipeVideoEffect
             {
-                OutsideDropletMotionMode = mode, OutsideDropletSlip = 175,
-                OutsideDropletSupply = 0, OutsideDropletDeformWithSurface = true,
-                OutsideDropletFallingRatio = 13, OutsideDropletFallFrequency = 275,
-                OutsideDropletSize = 225, OutsideDropletFallSpeed = 125,
+                OutsideDropletMotionMode = mode,
+                OutsideDropletSlip = 175,
+                OutsideDropletSupply = 0,
+                OutsideDropletDeformWithSurface = true,
+                OutsideDropletFallingRatio = 13,
+                OutsideDropletFallFrequency = 275,
+                OutsideDropletSize = 225,
+                OutsideDropletFallSpeed = 125,
             };
             var restored = YmmJson.LoadFromText<GlassWipeVideoEffect>(YmmJson.GetJsonText(source))
                 ?? throw new InvalidOperationException("物理設定を保存復元できません。");
@@ -85,7 +89,8 @@ internal static class OutsideDropletPhysicsPersistenceVerification
             Physics(new GlassWipeVideoEffect
             {
                 OutsideDropletMotionMode = (OutsideDropletMotionMode)999,
-                OutsideDropletSlip = value, OutsideDropletSupply = value,
+                OutsideDropletSlip = value,
+                OutsideDropletSupply = value,
             }, OutsideDropletMotionMode.Legacy, 100, 100);
         }
         Equal(.25f, OutsideDropletSettings.SanitizeSlipScale(-1), "滑り下限");
@@ -112,7 +117,8 @@ internal static class OutsideDropletPhysicsPersistenceVerification
         var preset = new DetailedWipePresetState
         {
             OutsideDropletMotionMode = OutsideDropletMotionMode.SimplePhysics,
-            OutsideDropletSlip = 250, OutsideDropletSupply = 0,
+            OutsideDropletSlip = 250,
+            OutsideDropletSupply = 0,
         };
         var encoded = DetailedWipePresetCodec.Encode(preset);
         True(DetailedWipePresetCodec.TryDecode(encoded, out var restored), "v16往復");
@@ -134,7 +140,8 @@ internal static class OutsideDropletPhysicsPersistenceVerification
         var invalid = new DetailedWipePresetState
         {
             OutsideDropletMotionMode = (OutsideDropletMotionMode)(-1),
-            OutsideDropletSlip = double.NaN, OutsideDropletSupply = 999,
+            OutsideDropletSlip = double.NaN,
+            OutsideDropletSupply = 999,
         };
         True(invalid.TrySanitize(out var safe), "不正Stateの正規化");
         StatePhysics(safe, OutsideDropletMotionMode.Legacy, 100, 400);
@@ -178,8 +185,10 @@ internal static class OutsideDropletPhysicsPersistenceVerification
     {
         var effect = new GlassWipeVideoEffect
         {
-            OutsideDropletAmount = 50, OutsideDropletFallEnabled = true,
-            OutsideDropletDeformWithSurface = true, OutsideDropletFallingRatio = 17,
+            OutsideDropletAmount = 50,
+            OutsideDropletFallEnabled = true,
+            OutsideDropletDeformWithSurface = true,
+            OutsideDropletFallingRatio = 17,
             OutsideDropletFallFrequency = 325,
             OutsideDropletMotionMode = OutsideDropletMotionMode.Legacy,
         };
@@ -221,7 +230,8 @@ internal static class OutsideDropletPhysicsPersistenceVerification
             DetailedWipePresetExchangeCodec.EncodeApply(DetailedWipePresetScope.All, new DetailedWipePresetState
             {
                 OutsideDropletMotionMode = OutsideDropletMotionMode.SimplePhysics,
-                OutsideDropletSlip = 175, OutsideDropletSupply = 0,
+                OutsideDropletSlip = 175,
+                OutsideDropletSupply = 0,
             }));
         Replay(allCommands, false);
         Physics(allTarget, OutsideDropletMotionMode.SimplePhysics, 100, 200);

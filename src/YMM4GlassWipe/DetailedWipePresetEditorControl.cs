@@ -17,7 +17,7 @@ internal sealed class DetailedWipePresetEditorControl : UserControl, IPropertyEd
             typeof(DetailedWipePresetEditorControl),
             new PropertyMetadata(string.Empty));
 
-    private readonly DetailedWipeUserPresetStore _store = new();
+    private readonly DetailedWipeUserPresetStore _store;
     private readonly ComboBox _scopeSelector = new()
     {
         MinWidth = 88,
@@ -41,8 +41,9 @@ internal sealed class DetailedWipePresetEditorControl : UserControl, IPropertyEd
     private readonly Button _deleteButton;
     private readonly Button _emptyButton;
 
-    public DetailedWipePresetEditorControl()
+    public DetailedWipePresetEditorControl(DetailedWipeUserPresetStore? store = null)
     {
+        _store = store ?? new DetailedWipeUserPresetStore();
         var root = new StackPanel
         {
             ToolTip = DetailedWipePresetTooltipText.Description,
@@ -175,8 +176,8 @@ internal sealed class DetailedWipePresetEditorControl : UserControl, IPropertyEd
             return;
         }
 
-        ApplyState(option.Scope, sanitized);
-        SetStatus($"「{option.DisplayName}」の{scopeName}を適用しました。", isError: false);
+        if (ApplyState(option.Scope, sanitized))
+            SetStatus($"「{option.DisplayName}」の{scopeName}を適用しました。", isError: false);
     }
 
     private void ApplyEmptyPreset()
@@ -191,13 +192,13 @@ internal sealed class DetailedWipePresetEditorControl : UserControl, IPropertyEd
         {
             CustomPathData = WipeStrokeDocumentCodec.Encode(WipeStrokeDocument.CreateEmpty()),
         };
-        ApplyState(DetailedWipePresetScope.Path, state);
-        SetStatus("ブラシを保ったまま空のカスタム軌跡を作成しました。", isError: false);
+        if (ApplyState(DetailedWipePresetScope.Path, state))
+            SetStatus("ブラシを保ったまま空のカスタム軌跡を作成しました。", isError: false);
     }
 
     private void RegisterCurrentState()
     {
-        GetBindingExpression(EncodedStateProperty)?.UpdateTarget();
+        RefreshBoundState();
         if (!DetailedWipePresetExchangeCodec.TryDecode(EncodedState, out var exchange) ||
             exchange.ApplyScope is not null)
         {
@@ -282,19 +283,35 @@ internal sealed class DetailedWipePresetEditorControl : UserControl, IPropertyEd
         SetStatus($"{scopeName}「{preset.Name}」を削除しました。", isError: false);
     }
 
-    private void ApplyState(DetailedWipePresetScope scope, DetailedWipePresetState state)
+    private bool ApplyState(DetailedWipePresetScope scope, DetailedWipePresetState state)
     {
+        var requestId = Guid.NewGuid();
+        if (!DetailedWipePresetExchangeCodec.TryEncodeApply(scope, state, requestId, out var request))
+        {
+            SetStatus("プリセットの形式または容量が不正です。現在の設定は変更していません。", isError: true);
+            return false;
+        }
         BeginEdit?.Invoke(this, EventArgs.Empty);
         try
         {
-            SetCurrentValue(
-                EncodedStateProperty,
-                DetailedWipePresetExchangeCodec.EncodeApply(scope, state));
+            SetCurrentValue(EncodedStateProperty, request);
+            RefreshBoundState();
+            if (DetailedWipePresetExchangeCodec.TryDecode(EncodedState, out var result) &&
+                result.ApplyScope is null && result.RequestId == requestId && result.ApplySucceeded == true)
+                return true;
+            SetStatus("プリセットの適用結果を確認できませんでした。現在の設定を確認してください。", isError: true);
+            return false;
         }
         finally
         {
             EndEdit?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    private void RefreshBoundState()
+    {
+        GetBindingExpression(EncodedStateProperty)?.UpdateTarget();
+        BindingOperations.GetMultiBindingExpression(this, EncodedStateProperty)?.UpdateTarget();
     }
 
     private void UpdateButtons()

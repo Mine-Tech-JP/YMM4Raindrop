@@ -13,7 +13,14 @@ internal struct OutsideDropletPhysicsDrop
     public bool Moving;
     public static OutsideDropletPhysicsDrop Make(long id, double x, double y, double radius, long tick = 0) => new()
     {
-        Id = id, X = x, Y = y, PreviousX = x, PreviousY = y, Radius = radius,
-        Mass = radius * radius * radius, TrailTop = y, BirthTick = tick,
+        Id = id,
+        X = x,
+        Y = y,
+        PreviousX = x,
+        PreviousY = y,
+        Radius = radius,
+        Mass = radius * radius * radius,
+        TrailTop = y,
+        BirthTick = tick,
     };
 }

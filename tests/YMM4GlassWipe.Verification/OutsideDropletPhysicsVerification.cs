@@ -192,13 +192,13 @@ internal static class OutsideDropletPhysicsVerification
     private static void Verify16(Settings settings, string expected)
     {
         foreach (double size in new[] { .25, 4d })
-        foreach (double slip in new[] { .25, 4d })
-        foreach (double speed in new[] { .25, 4d })
-        {
-            var p = new Physics(new(256, Size: size, Slip: slip, Speed: speed, Supply: 4));
-            for (int second = 1; second <= 30; second++) { p.AdvanceTo(second * 120); p.CheckMass(); }
-            Check(p.Count <= 256, "粒子上限を超えました。");
-        }
+            foreach (double slip in new[] { .25, 4d })
+                foreach (double speed in new[] { .25, 4d })
+                {
+                    var p = new Physics(new(256, Size: size, Slip: slip, Speed: speed, Supply: 4));
+                    for (int second = 1; second <= 30; second++) { p.AdvanceTo(second * 120); p.CheckMass(); }
+                    Check(p.Count <= 256, "粒子上限を超えました。");
+                }
     }
 
     // 出現途中のsnapshotと複数インスタンス

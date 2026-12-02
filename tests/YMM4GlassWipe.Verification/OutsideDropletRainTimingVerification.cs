@@ -43,31 +43,31 @@ internal static class OutsideDropletRainTimingVerification
     public static void VerifyWaitingAndSeekDeterminism()
     {
         foreach (var speed in new[] { 0.25f, 1f, 4f })
-        foreach (var start in new[] { 0f, 23f })
-        foreach (var duration in new[] { 0f, 5f, 40f })
-        foreach (var layer in new uint[] { 101U, 307U, 701U })
-        {
-            var key = OutsideDropletRandom.GetEmitterKey(4197U, layer, 2U);
-            var birth = OutsideDropletRainTiming.GetAppearanceTimeSeconds(key, start, duration);
-            var before = OutsideDropletMotion.EvaluateRainLifecycle(MathF.BitDecrement(birth), key, speed, 1f, start, duration);
-            Check(before.Visibility == 0f && before.Progress == 0f && before.Phase == OutsideDropletPhase.Hidden,
-                "未出現の落下滴を途中落下状態で描いてはいけません。");
-            var atBirth = OutsideDropletMotion.EvaluateRainLifecycle(birth, key, speed, 1f, start, duration);
-            Check(atBirth.IsWaitingAtStart && atBirth.Progress == 0f && atBirth.CycleIndex == 0,
-                "初回出現は周期途中ではなく待機から始まる必要があります。");
-            var wait = OutsideDropletMotion.GetVisibleWaitDurationSeconds(key, speed, 1f);
-            var waiting = OutsideDropletMotion.EvaluateRainLifecycle(birth + wait * 0.5f, key, speed, 1f, start, duration);
-            Check(waiting.IsWaitingAtStart && waiting.Visibility > 0f && waiting.Progress == 0f,
-                "出現した滴は既存の待機時間を経て落下する必要があります。");
-            var fall = OutsideDropletMotion.GetFallDurationSeconds(speed, 1f);
-            var falling = OutsideDropletMotion.EvaluateRainLifecycle(birth + wait + fall * 0.25f, key, speed, 1f, start, duration);
-            Check(falling.IsFalling && MathF.Abs(falling.Progress - 0.25f) < 0.0001f,
-                "待機後の落下進行度は出現時刻を原点にする必要があります。");
-            var cycle = OutsideDropletMotion.GetCycleDurationSeconds(key, speed, 1f);
-            var next = OutsideDropletMotion.EvaluateRainLifecycle(birth + cycle + wait * 0.5f, key, speed, 1f, start, duration);
-            Check(next.CycleIndex == 1 && next.IsWaitingAtStart && next.Visibility > 0f,
-                "次周期では初回出現を再度待たずに既存の周期を続ける必要があります。");
-        }
+            foreach (var start in new[] { 0f, 23f })
+                foreach (var duration in new[] { 0f, 5f, 40f })
+                    foreach (var layer in new uint[] { 101U, 307U, 701U })
+                    {
+                        var key = OutsideDropletRandom.GetEmitterKey(4197U, layer, 2U);
+                        var birth = OutsideDropletRainTiming.GetAppearanceTimeSeconds(key, start, duration);
+                        var before = OutsideDropletMotion.EvaluateRainLifecycle(MathF.BitDecrement(birth), key, speed, 1f, start, duration);
+                        Check(before.Visibility == 0f && before.Progress == 0f && before.Phase == OutsideDropletPhase.Hidden,
+                            "未出現の落下滴を途中落下状態で描いてはいけません。");
+                        var atBirth = OutsideDropletMotion.EvaluateRainLifecycle(birth, key, speed, 1f, start, duration);
+                        Check(atBirth.IsWaitingAtStart && atBirth.Progress == 0f && atBirth.CycleIndex == 0,
+                            "初回出現は周期途中ではなく待機から始まる必要があります。");
+                        var wait = OutsideDropletMotion.GetVisibleWaitDurationSeconds(key, speed, 1f);
+                        var waiting = OutsideDropletMotion.EvaluateRainLifecycle(birth + wait * 0.5f, key, speed, 1f, start, duration);
+                        Check(waiting.IsWaitingAtStart && waiting.Visibility > 0f && waiting.Progress == 0f,
+                            "出現した滴は既存の待機時間を経て落下する必要があります。");
+                        var fall = OutsideDropletMotion.GetFallDurationSeconds(speed, 1f);
+                        var falling = OutsideDropletMotion.EvaluateRainLifecycle(birth + wait + fall * 0.25f, key, speed, 1f, start, duration);
+                        Check(falling.IsFalling && MathF.Abs(falling.Progress - 0.25f) < 0.0001f,
+                            "待機後の落下進行度は出現時刻を原点にする必要があります。");
+                        var cycle = OutsideDropletMotion.GetCycleDurationSeconds(key, speed, 1f);
+                        var next = OutsideDropletMotion.EvaluateRainLifecycle(birth + cycle + wait * 0.5f, key, speed, 1f, start, duration);
+                        Check(next.CycleIndex == 1 && next.IsWaitingAtStart && next.Visibility > 0f,
+                            "次周期では初回出現を再度待たずに既存の周期を続ける必要があります。");
+                    }
 
         var random = new Random(9137);
         var requests = Enumerable.Range(0, 1000).Select(index => (

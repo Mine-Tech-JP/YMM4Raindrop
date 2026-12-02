@@ -2,26 +2,38 @@
 
 using System.Reflection;
 using System.Runtime.Loader;
-using System.Xml.Linq;
 
 namespace YMM4GlassWipe.Verification;
 
 internal static class Ymm4VerificationRuntime
 {
-    public static void Initialize()
+    public static void Initialize(string? standaloneYmm4Directory = null)
     {
-        // 実保存処理の検証だけに、ビルドで参照しているYMM4の既存DLLを使用する。
-        var root = FindRepositoryRoot();
-        var props = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
-        var configuredDirectory = props.Descendants("YMM4DirPath").Single().Value;
-        var directory = Path.GetFullPath(configuredDirectory, root);
-        if (!Directory.Exists(directory))
+        var buildDirectory = typeof(Ymm4VerificationRuntime).Assembly
+            .GetCustomAttributes<AssemblyMetadataAttribute>()
+            .SingleOrDefault(attribute => attribute.Key == "YMM4DirPath")?.Value;
+        var buildPath = buildDirectory is null ? null : NormalizeDirectory(buildDirectory);
+        var argumentPath = standaloneYmm4Directory is null ? null : NormalizeDirectory(standaloneYmm4Directory);
+
+        if (buildPath is not null && argumentPath is not null &&
+            !string.Equals(buildPath, argumentPath, StringComparison.OrdinalIgnoreCase))
         {
-            throw new DirectoryNotFoundException("検証用YMM4参照ディレクトリがありません。");
+            throw new InvalidOperationException(
+                $"ビルド時のYMM4参照先「{buildPath}」と第2引数の参照先「{argumentPath}」が一致しません。");
+        }
+
+        var directory = buildPath ?? argumentPath
+            ?? throw new InvalidOperationException("検証用YMM4参照先がありません。単独実行では第2引数にYMM4フォルダーを指定してください。");
+        if (!File.Exists(Path.Combine(directory, "YukkuriMovieMaker.Plugin.dll")))
+        {
+            throw new FileNotFoundException("指定したYMM4参照先にYukkuriMovieMaker.Plugin.dllがありません。");
         }
 
         AssemblyLoadContext.Default.Resolving += (_, name) => Resolve(directory, name);
     }
+
+    private static string NormalizeDirectory(string directory) =>
+        Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
 
     private static Assembly? Resolve(string directory, AssemblyName name)
     {
@@ -32,18 +44,5 @@ internal static class Ymm4VerificationRuntime
 
         var path = Path.Combine(directory, name.Name + ".dll");
         return File.Exists(path) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(path) : null;
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "YMM4GlassWipe.sln")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new DirectoryNotFoundException("検証用リポジトリのルートを特定できません。");
     }
 }

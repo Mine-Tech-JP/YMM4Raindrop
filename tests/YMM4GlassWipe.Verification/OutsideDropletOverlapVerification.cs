@@ -40,7 +40,7 @@ internal static class OutsideDropletOverlapVerification
     }
 
     /// <summary>
-    /// 同心円と報告設定の静止楕円で、内側輪郭の消失、外周保持、部分重なりを確認します。
+    /// 同心円と検証用の静止楕円で、内側輪郭の消失、外周保持、部分重なりを確認します。
     /// </summary>
     public static void VerifyContainmentAndOuterBoundary()
     {
@@ -73,7 +73,7 @@ internal static class OutsideDropletOverlapVerification
             }
 
             // Seed 4197、量61.4%、サイズ190.1%の静止生成式で確認した包含組。
-            // 添付フレームの個体同定やGPU描画の再現ではない。
+            // この組ではCPU上の包含判定と輪郭抑制を検証する。
             var bigCenter = new Vector2(280.50174f, 962.86017f);
             var bigRadii = new Vector2(30.76945f, 29.11009f);
             var smallCenter = new Vector2(286.177f, 963.2712f);
@@ -82,10 +82,10 @@ internal static class OutsideDropletOverlapVerification
             var witnessSmall = EvaluateCircle(style, (witnessPoint - smallCenter) / smallRadii, 1f);
             var witnessBig = EvaluateCircle(style, (witnessPoint - bigCenter) / bigRadii, 1f);
             Check(witnessSmall.Y > 0.1f && witnessBig.Y == 0f,
-                "報告設定の包含組には、抑制前に大滴内の小滴輪郭が必要です。");
+                "検証用の包含組には、抑制前に大滴内の小滴輪郭が必要です。");
             Near(new Vector3(witnessBig.X, witnessBig.Y, witnessBig.Z),
                 Combine(new[] { witnessSmall, witnessBig }),
-                "報告設定の包含組では小滴の内部輪郭を除き、大滴の陰影を残す必要があります。");
+                "検証用の包含組では小滴の内部輪郭を除き、大滴の陰影を残す必要があります。");
 
             // big半径1.2、small中心x=0.144、評価点x=1.044では、
             // big距離0.87とsmall rim距離0.90の深さ差が0.03となり、抑制率は厳密に0.5です。

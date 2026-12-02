@@ -70,7 +70,9 @@ internal static class CompatibilityDefaultsVerification
             foreach (var (name, _) in BrushDefaults)
                 json[JsonNamingPolicy.CamelCase.ConvertName(name)] = new JsonObject
                 {
-                    ["from"] = 125d, ["to"] = 125d, ["animationType"] = 0,
+                    ["from"] = 125d,
+                    ["to"] = 125d,
+                    ["animationType"] = 0,
                 };
             Check(DetailedWipePresetCodec.TryDecode(json.ToJsonString(), out var explicitState), $"v{version}の明示値を復元");
             foreach (var (name, _) in BrushDefaults)

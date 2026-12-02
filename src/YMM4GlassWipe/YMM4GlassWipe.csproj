@@ -2,16 +2,16 @@
 
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AssemblyName>YMM4GlassWipe</AssemblyName>
     <RootNamespace>YMM4GlassWipe</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <FileVersion>1.0.1.0</FileVersion>
     <RepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\'))</RepositoryRoot>
     <PathMap>$(RepositoryRoot)=.</PathMap>
     <ShaderCompilerProject>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\tools\YMM4GlassWipe.ShaderCompiler\YMM4GlassWipe.ShaderCompiler.csproj'))</ShaderCompilerProject>

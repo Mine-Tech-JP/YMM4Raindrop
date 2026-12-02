@@ -3,7 +3,7 @@
 namespace YMM4GlassWipe;
 
 /// <summary>
-/// 添付テンプレートに合わせた新規エフェクトとUIリセット用の初期値です。
+/// 新規エフェクトとUIリセット用の初期値です。
 /// 既存データとプリセットの補完には、GlassWipeCompatibilityDefaultsおよび各設定クラスの従来値を使用します。
 /// </summary>
 internal static class GlassWipeDefaultSettings

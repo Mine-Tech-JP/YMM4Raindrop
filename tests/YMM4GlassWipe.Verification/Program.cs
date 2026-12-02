@@ -22,6 +22,14 @@ if (args.Length == 2 && args[0] == "--continuous-preview")
 
 var tests = new (string Name, Action Run)[]
 {
+    ("プリセット容量: 32ストロークと最大点数の全形式往復", PresetCapacityVerification.VerifyMaximumRoundTrip),
+    ("プリセット容量: 点数超過の拒否と元Document保持", PresetCapacityVerification.VerifyEncodeRejection),
+    ("プリセット容量: ファイル総量と境界・拒否時不変", PresetCapacityVerification.VerifyStoreCapacityAndPreservation),
+    ("プリセット容量: オブジェクト生成前の入力制限", PresetCapacityVerification.VerifyEarlyInputLimits),
+    ("プリセット容量: 101件目の長い文字列を開始時に拒否", PresetCapacityVerification.VerifyArrayLimitBeforeLongToken),
+    ("プリセット容量: 名前Trimと数値補完の読込互換", PresetCapacityVerification.VerifyReadSanitizationCompatibility),
+    ("プリセット容量: 編集候補の保持とGUI適用結果", PresetCapacityVerification.VerifyUiCandidateAndApplyResult),
+    ("プリセット容量: 大きい軌跡のUndoRedoと保存再読込", PresetCapacityVerification.VerifyApplyUndoAndReload),
     ("簡易物理の水量・再現性・キャッシュ", OutsideDropletPhysicsVerification.Run),
     ("簡易物理の保存・部分適用・UndoRedo", OutsideDropletPhysicsPersistenceVerification.Run),
     ("簡易物理の表示補間・転送・設定接続", OutsideDropletPhysicsRenderingVerification.Run),
@@ -326,7 +334,7 @@ static void VerifyReleaseIdentity()
         effectSource.Contains(
             "internal const string DisplayName = \"雫と拭痕\";",
             StringComparison.Ordinal),
-        "YMM4表示名がv1.0.0の正式名称と一致する必要があります。");
+        "YMM4表示名がv1.0.1の正式名称と一致する必要があります。");
     Equal("雫と拭痕", GlassWipeVideoEffect.DisplayName, "YMM4表示名定数が正式名称と一致する必要があります。");
     Equal("雫と拭痕", new GlassWipeVideoEffect().Label, "エフェクトのLabelが正式名称と一致する必要があります。");
     var videoEffectAttributeLine = effectSource.Split('\n').Single(line =>
@@ -372,12 +380,12 @@ static void VerifyReleaseIdentity()
 
     var versionInfo = FileVersionInfo.GetVersionInfo(assemblyPath);
     True(
-        versionInfo.ProductVersion?.StartsWith("1.0.0", StringComparison.Ordinal) == true,
-        "ProductVersionが1.0.0系と一致する必要があります。");
+        versionInfo.ProductVersion?.StartsWith("1.0.1", StringComparison.Ordinal) == true,
+        "ProductVersionが1.0.1系と一致する必要があります。");
     Equal(
-        "1.0.0.0",
+        "1.0.1.0",
         versionInfo.FileVersion,
-        "FileVersionが1.0.0.0と一致する必要があります。");
+        "FileVersionが1.0.1.0と一致する必要があります。");
 }
 
 static void VerifyConstantBufferLayout()
@@ -3489,16 +3497,16 @@ static void VerifyFogAmountZeroPassThrough()
 static void VerifyFogSettingsVisibility()
 {
     foreach (var mode in new[] { GlassWipeEditingMode.Simple, GlassWipeEditingMode.Detailed })
-    foreach (var path in Enum.GetValues<WipePathInputMode>())
-    {
-        var candidate = new GlassWipeVideoEffect { EditingMode = mode, PathInputMode = path };
-        SetFogAmountValues(candidate, 25);
-        True(candidate.AreFogNoiseSettingsVisible,
-            "曇りノイズは設定方法や軌跡の種類にかかわらず正の曇り量で表示する必要があります。");
-        SetFogAmountValues(candidate, 0);
-        True(!candidate.AreFogNoiseSettingsVisible,
-            "曇りノイズは固定0の曇り量で非表示にする必要があります。");
-    }
+        foreach (var path in Enum.GetValues<WipePathInputMode>())
+        {
+            var candidate = new GlassWipeVideoEffect { EditingMode = mode, PathInputMode = path };
+            SetFogAmountValues(candidate, 25);
+            True(candidate.AreFogNoiseSettingsVisible,
+                "曇りノイズは設定方法や軌跡の種類にかかわらず正の曇り量で表示する必要があります。");
+            SetFogAmountValues(candidate, 0);
+            True(!candidate.AreFogNoiseSettingsVisible,
+                "曇りノイズは固定0の曇り量で非表示にする必要があります。");
+        }
 
     var effect = new GlassWipeVideoEffect
     {
@@ -4315,7 +4323,7 @@ static void VerifyFallingDropletShapeReference()
     True(
         upperWidth < lowerWidth,
         "落下中は上側が下側より細い必要があります。");
-    // 添付の輪郭を高さで正規化した幅。色やハイライトは比較対象にしない。
+    // 参照輪郭を高さで正規化した幅。色やハイライトは比較対象にしない。
     var referenceWidths = new (float Height, float Width)[]
     {
         (0.05f, 0.100f), (0.10f, 0.147f), (0.20f, 0.287f),
@@ -4331,7 +4339,7 @@ static void VerifyFallingDropletShapeReference()
     var widest = sampledWidths.MaxBy(sample => sample.Width);
     True(
         widest.Height > 0.72f && widest.Height < 0.77f,
-        "添付形状と同じく、最も太い位置は上端から約3/4に置く必要があります。");
+        "参照輪郭に合わせ、最も太い位置は上端から約3/4に置く必要があります。");
     foreach (var (height, width) in referenceWidths)
     {
         NearlyEqual(

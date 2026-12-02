@@ -11,44 +11,44 @@ internal static class OutsideDropletRainMergeVerification
     public static void VerifyRainHeadBirthAndWaiting()
     {
         foreach (var start in new[] { 20f, 36000f })
-        foreach (var speed in new[] { 0.25f, 1f, 4f })
-        {
-            var constants = CreateConstants();
-            constants.OutsideDropletRainStartSeconds = start;
-            constants.OutsideDropletRainDurationSeconds = 30f;
-            constants.OutsideDropletFallSpeedScale = speed;
-            var simulation = new OutsideDropletMergeSimulation();
-            constants.OutsideDropletLocalTimeSeconds = start - 1f;
-            var before = simulation.Evaluate(constants);
-            Check(before.IsValid && before.Heads.All(head => head.Visibility == 0f && head.FallProgress == 0f),
-                "開始時刻前にはheadを表示・落下させてはいけません。");
-            var verified = 0;
-            for (var index = 0; index < before.Heads.Count; index++)
+            foreach (var speed in new[] { 0.25f, 1f, 4f })
             {
-                var layer = Layer(index);
-                var emitterKey = OutsideDropletRandom.GetEmitterKey((uint)constants.OutsideDropletSeed,
-                    layer, (uint)(index % 6));
-                if (!IsEligible(constants, index, emitterKey)) continue;
-                var birth = OutsideDropletRainTiming.GetAppearanceTimeSeconds(emitterKey, start, 30f);
-                constants.OutsideDropletLocalTimeSeconds = MathF.BitDecrement(birth);
-                var unborn = simulation.Evaluate(constants).Heads[index];
-                Check(unborn.Visibility == 0f && unborn.FallProgress == 0f &&
-                    unborn.Radius == before.Heads[index].Radius,
-                    "未出現headは動いたり、他の滴を吸収して成長したりしてはいけません。");
-                constants.OutsideDropletLocalTimeSeconds = birth;
-                Check(simulation.Evaluate(constants).Heads[index].Visibility == 0f,
-                    "大きい開始秒でもHLSLと同じfloat出生境界から待機を開始する必要があります。");
-                var cycle = OutsideDropletRandom.GetCycleKey(emitterKey, 0u);
-                var wait = (0.3f + 0.5f * OutsideDropletRandom.Sample(cycle, 5u)) / speed;
-                constants.OutsideDropletLocalTimeSeconds = birth + wait * 0.25f;
-                var waiting = simulation.Evaluate(constants).Heads[index];
-                Check(waiting.Visibility > 0f && waiting.FallProgress == 0f &&
-                    waiting.InputUv == waiting.SpawnInputUv,
-                    "待機区間は自身の出現時刻から始める必要があります。");
-                verified++;
+                var constants = CreateConstants();
+                constants.OutsideDropletRainStartSeconds = start;
+                constants.OutsideDropletRainDurationSeconds = 30f;
+                constants.OutsideDropletFallSpeedScale = speed;
+                var simulation = new OutsideDropletMergeSimulation();
+                constants.OutsideDropletLocalTimeSeconds = start - 1f;
+                var before = simulation.Evaluate(constants);
+                Check(before.IsValid && before.Heads.All(head => head.Visibility == 0f && head.FallProgress == 0f),
+                    "開始時刻前にはheadを表示・落下させてはいけません。");
+                var verified = 0;
+                for (var index = 0; index < before.Heads.Count; index++)
+                {
+                    var layer = Layer(index);
+                    var emitterKey = OutsideDropletRandom.GetEmitterKey((uint)constants.OutsideDropletSeed,
+                        layer, (uint)(index % 6));
+                    if (!IsEligible(constants, index, emitterKey)) continue;
+                    var birth = OutsideDropletRainTiming.GetAppearanceTimeSeconds(emitterKey, start, 30f);
+                    constants.OutsideDropletLocalTimeSeconds = MathF.BitDecrement(birth);
+                    var unborn = simulation.Evaluate(constants).Heads[index];
+                    Check(unborn.Visibility == 0f && unborn.FallProgress == 0f &&
+                        unborn.Radius == before.Heads[index].Radius,
+                        "未出現headは動いたり、他の滴を吸収して成長したりしてはいけません。");
+                    constants.OutsideDropletLocalTimeSeconds = birth;
+                    Check(simulation.Evaluate(constants).Heads[index].Visibility == 0f,
+                        "大きい開始秒でもHLSLと同じfloat出生境界から待機を開始する必要があります。");
+                    var cycle = OutsideDropletRandom.GetCycleKey(emitterKey, 0u);
+                    var wait = (0.3f + 0.5f * OutsideDropletRandom.Sample(cycle, 5u)) / speed;
+                    constants.OutsideDropletLocalTimeSeconds = birth + wait * 0.25f;
+                    var waiting = simulation.Evaluate(constants).Heads[index];
+                    Check(waiting.Visibility > 0f && waiting.FallProgress == 0f &&
+                        waiting.InputUv == waiting.SpawnInputUv,
+                        "待機区間は自身の出現時刻から始める必要があります。");
+                    verified++;
+                }
+                Check(verified >= 5, "速度ごとに複数レイヤーのhead出生を確認する必要があります。");
             }
-            Check(verified >= 5, "速度ごとに複数レイヤーのhead出生を確認する必要があります。");
-        }
     }
 
     public static void VerifyRainStaticBirthCausality()

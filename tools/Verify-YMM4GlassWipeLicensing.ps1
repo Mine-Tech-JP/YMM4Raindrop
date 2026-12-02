@@ -148,6 +148,7 @@ foreach ($requiredText in @(
         '13.0.4',
         'D3DCompiler_47_cor3.dll',
         'Windows SDK License',
+        '3E56C1A0867AA04CBCA948B3664FCAC5D51275865CD044A45A3FD6CE636EE914',
         'A05F99734F7C4822FEFC12B367AF21FD0976ED6608752FB1E1E80B6ECE7ECBBB',
         '© Microsoft Corporation. All rights reserved.',
         'not included in the `.ymme` package')) {
@@ -162,7 +163,6 @@ if ($thirdPartyNotices -match '(?i)\b(TODO|TBD|PLACEHOLDER)\b' -or
 
 $requiredDocumentRequirements = [ordered]@{
     'README.md' = @('MPL-2.0', 'THIRD_PARTY_NOTICES.md', 'ASSET_PROVENANCE.md')
-    'docs/INSTALLER_README.txt' = @('LICENSE.txt', 'SOURCE_CODE.txt', 'https://www.mine-blog.tech/ymm4-raindrop/')
     'docs/USER_GUIDE.md' = @('MPL-2.0', 'SOURCE_CODE.txt')
     'docs/USER_GUIDE.html' = @('MPL-2.0', 'SOURCE_CODE.txt')
 }
@@ -242,13 +242,15 @@ $actualPackageEntries = @(
     ) | ForEach-Object { $_.Groups['entry'].Value }
 )
 $expectedPackageEntries = @(
-    'README.txt',
     'YMM4GlassWipe.dll',
     'LICENSE.txt',
-    'SOURCE_CODE.txt'
+    'THIRD_PARTY_NOTICES.md',
+    'ASSET_PROVENANCE.md',
+    'SOURCE_CODE.txt',
+    'SHA256SUMS.txt'
 )
 if (($actualPackageEntries -join "`n") -cne ($expectedPackageEntries -join "`n")) {
-    throw "リリースパッケージの構成が4件の定義と一致しません: $($actualPackageEntries -join ', ')"
+    throw "リリースパッケージの構成が6件の定義と一致しません: $($actualPackageEntries -join ', ')"
 }
 
 foreach ($forbiddenPattern in @(

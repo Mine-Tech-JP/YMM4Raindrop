@@ -20,6 +20,13 @@ internal sealed class DetailedWipePresetExchangeState
     public bool CanSavePath { get; set; }
 
     public DetailedWipePresetScope? ApplyScope { get; set; }
+
+    // この交換値はJsonIgnoreのGUI用プロパティだけで使い、プロジェクトやプリセットへ保存しない。
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? RequestId { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ApplySucceeded { get; set; }
 }
 
 internal static class DetailedWipePresetExchangeCodec
@@ -36,23 +43,36 @@ internal static class DetailedWipePresetExchangeCodec
         DetailedWipePresetState state)
     {
         ArgumentNullException.ThrowIfNull(state);
+        return TryEncodeSnapshot(pathInputMode, state, null, null, out var encoded)
+            ? encoded
+            : throw new ArgumentException("現在のプリセット設定が不正または容量超過です。", nameof(state));
+    }
+
+    public static bool TryEncodeSnapshot(WipePathInputMode pathInputMode, DetailedWipePresetState? state,
+        Guid? requestId, bool? applySucceeded, out string encoded)
+    {
+        encoded = string.Empty;
+        if (state is null)
+            return false;
         var canSavePath =
             WipePathInputModeCompatibility.Normalize(pathInputMode) ==
                 WipePathInputMode.StrokeCollection &&
             WipeStrokeDocumentCodec.TryDecode(state.CustomPathData, out _);
         if (!TrySanitizeSnapshot(state, out var sanitized))
         {
-            throw new ArgumentException("現在のプリセット設定が不正です。", nameof(state));
+            return false;
         }
 
-        return JsonSerializer.Serialize(
+        return TrySerialize(
             new DetailedWipePresetExchangeState
             {
                 PathInputMode = WipePathInputModeCompatibility.Normalize(pathInputMode),
                 State = sanitized,
                 CanSavePath = canSavePath,
+                RequestId = requestId,
+                ApplySucceeded = applySucceeded,
             },
-            JsonOptions);
+            out encoded);
     }
 
     public static string EncodeApply(
@@ -60,21 +80,31 @@ internal static class DetailedWipePresetExchangeCodec
         DetailedWipePresetState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (!DetailedWipePresetScopePolicy.IsValid(scope) ||
+        return TryEncodeApply(scope, state, null, out var encoded)
+            ? encoded
+            : throw new ArgumentException("適用するプリセット設定が不正または容量超過です。", nameof(state));
+    }
+
+    public static bool TryEncodeApply(DetailedWipePresetScope scope, DetailedWipePresetState? state,
+        Guid? requestId, out string encoded)
+    {
+        encoded = string.Empty;
+        if (state is null || !DetailedWipePresetScopePolicy.IsValid(scope) ||
             !state.TrySanitize(scope, out var sanitized))
         {
-            throw new ArgumentException("適用するプリセット設定が不正です。", nameof(state));
+            return false;
         }
 
-        return JsonSerializer.Serialize(
+        return TrySerialize(
             new DetailedWipePresetExchangeState
             {
                 PathInputMode = WipePathInputMode.StrokeCollection,
                 State = sanitized,
                 CanSavePath = DetailedWipePresetScopePolicy.IncludesPath(scope),
                 ApplyScope = scope,
+                RequestId = requestId,
             },
-            JsonOptions);
+            out encoded);
     }
 
     public static bool TryDecode(
@@ -83,7 +113,7 @@ internal static class DetailedWipePresetExchangeCodec
     {
         exchange = new DetailedWipePresetExchangeState();
         if (string.IsNullOrWhiteSpace(encoded) ||
-            encoded.Length > DetailedWipePresetCodec.MaximumEncodedLength)
+            encoded.Length > WipeDataLimits.ExchangeCharacters)
         {
             return false;
         }
@@ -121,6 +151,8 @@ internal static class DetailedWipePresetExchangeCodec
                 State = sanitized,
                 CanSavePath = canSavePath,
                 ApplyScope = decoded.ApplyScope,
+                RequestId = decoded.RequestId,
+                ApplySucceeded = decoded.ApplySucceeded,
             };
             return true;
         }
@@ -132,6 +164,13 @@ internal static class DetailedWipePresetExchangeCodec
         {
             return false;
         }
+    }
+
+    private static bool TrySerialize(DetailedWipePresetExchangeState exchange, out string encoded)
+    {
+        var candidate = JsonSerializer.Serialize(exchange, JsonOptions);
+        encoded = candidate.Length <= WipeDataLimits.ExchangeCharacters ? candidate : string.Empty;
+        return encoded.Length != 0;
     }
 
     private static bool TrySanitizeSnapshot(
